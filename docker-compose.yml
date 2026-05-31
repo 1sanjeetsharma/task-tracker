@@ -1,0 +1,53 @@
+
+
+services:
+
+  # Your Node.js API
+  api:
+    build: .                          # build from the Dockerfile in this folder
+    ports:
+      - "3000:3000"                   # host:container port mapping
+    env_file:
+      - .env                          # load environment variables
+    depends_on:
+      postgres:
+        condition: service_healthy    # wait for postgres to be ready
+      redis:
+        condition: service_healthy    # wait for redis to be ready
+    volumes:
+      - .:/app                        # live reload: maps your local files into container
+      - /app/node_modules             # but keep node_modules from the container
+    command: npm run dev              # use nodemon in development
+
+  # PostgreSQL database
+  postgres:
+    image: postgres:16-alpine         # official postgres image, no Dockerfile needed
+    environment:
+      POSTGRES_DB: tasktracker
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: secret123
+    ports:
+      - "5432:5432"                   # expose so you can connect with a GUI tool too
+    volumes:
+      - postgres_data:/var/lib/postgresql/data   # persist DB data between restarts
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql  # auto-run schema on first start
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d tasktracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Redis cache
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+# Named volume — Docker manages this storage
+volumes:
+  postgres_data:
